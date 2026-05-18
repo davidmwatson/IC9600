@@ -1,6 +1,7 @@
 from ICNet import ICNet
 import argparse
 import os 
+import glob
 import torch
 import cv2
 from torchvision import transforms
@@ -13,7 +14,7 @@ from tqdm import tqdm
 parser = argparse.ArgumentParser()
 parser.add_argument('-i', '--input', type = str, default = './example')
 parser.add_argument('-o', '--output', type = str, default = './out')
-parser.add_argument('-d', '--device', type = int, default=0)
+parser.add_argument('-e', '--image-ext', type = str, default = 'jpg')
 
 def blend(ori_img, ic_img, alpha = 0.8, cm = plt.get_cmap("magma")):
     cm_ic_map = cm(ic_img) 
@@ -52,8 +53,8 @@ def infer_one_image(img_path):
 
     
     
-def infer_directory(img_dir):
-    imgs = os.listdir(img_dir)
+def infer_directory(img_dir, ext):
+    imgs = sorted(glob.glob(os.path.join(img_dir, f'*.{ext}')))
     for img in tqdm(imgs):
         img_path = os.path.join(img_dir, img)
         infer_one_image(img_path)
@@ -64,7 +65,7 @@ if __name__ == "__main__":
     model = ICNet()
     model.load_state_dict(torch.load('./checkpoint/ck.pth',map_location=torch.device('cpu')))
     model.eval()
-    device = torch.device(args.device)
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     model.to(device)
     
     inference_transform = transforms.Compose([
@@ -75,7 +76,7 @@ if __name__ == "__main__":
     if os.path.isfile(args.input):
         infer_one_image(args.input)
     else:
-        infer_directory(args.input)
+        infer_directory(args.input, args.image_ext)
 
 
     
