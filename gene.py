@@ -1,6 +1,5 @@
 from ICNet import ICNet
 import argparse
-import os 
 import glob
 import torch
 import cv2
@@ -10,11 +9,13 @@ import torch.nn.functional as F
 import numpy as np
 from matplotlib import pyplot as plt
 from tqdm import tqdm
+from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument('-i', '--input', type = str, default = './example')
-parser.add_argument('-o', '--output', type = str, default = './out')
+parser.add_argument('-i', '--input', type = Path, default = './example')
+parser.add_argument('-o', '--output', type = Path, default = './out')
 parser.add_argument('-e', '--image-ext', type = str, default = 'jpg')
+parser.add_argument('-r', '--recurse', action='store_true')
 
 def blend(ori_img, ic_img, alpha = 0.8, cm = plt.get_cmap("magma")):
     cm_ic_map = cm(ic_img) 
@@ -39,24 +40,24 @@ def infer_one_image(img_path):
         
         ## gene ic map
         ic_map_np = ic_map.squeeze().detach().cpu().numpy()
-        out_ic_map_name = os.path.basename(img_path).split('.')[0] + '_' + str(ic_score)[:7] + '.npy'
-        out_ic_map_path = os.path.join(args.output, out_ic_map_name)
+        out_ic_map_name = img_path.stem + '_' + str(ic_score)[:7] + '.npy'
+        out_ic_map_path = args.output / out_ic_map_name
         np.save(out_ic_map_path, ic_map_np)
         
         ## gene blend map
         ic_map_img = (ic_map * 255).round().squeeze().detach().cpu().numpy().astype('uint8')
         blend_img = blend(np.array(ori_img), ic_map_img)
-        out_blend_img_name = os.path.basename(img_path).split('.')[0]  + '.png'
-        out_blend_img_path = os.path.join(args.output, out_blend_img_name)
+        out_blend_img_name = img_path.stem  + '.png'
+        out_blend_img_path = args.output / out_blend_img_name
         cv2.imwrite(out_blend_img_path, blend_img)
         return ic_score
 
     
     
-def infer_directory(img_dir, ext):
-    imgs = sorted(glob.glob(os.path.join(img_dir, f'*.{ext}')))
-    for img in tqdm(imgs):
-        img_path = os.path.join(img_dir, img)
+def infer_directory(img_dir, ext, recurse):
+    glob = img_dir.rglob if recurse else img_dir.glob
+    imgs = sorted(glob('*.' + ext.removeprefix('.')))
+    for img_path in tqdm(imgs):
         infer_one_image(img_path)
 
 if __name__ == "__main__":
@@ -73,10 +74,10 @@ if __name__ == "__main__":
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     ])
-    if os.path.isfile(args.input):
+    if args.input.is_file():
         infer_one_image(args.input)
     else:
-        infer_directory(args.input, args.image_ext)
+        infer_directory(args.input, args.image_ext, args.recurse)
 
 
     
